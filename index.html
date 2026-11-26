@@ -12,6 +12,7 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
       --pass: #22c55e;
       --pass-bg: rgba(34, 197, 94, 0.12);
       --warn: #f59e0b;
@@ -111,6 +112,43 @@
 
     input:focus, select:focus { outline: none; border-color: var(--accent); }
 
+    .btn-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-secondary {
+      background: #0f172a;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-secondary:hover {
+      color: var(--text);
+      border-color: var(--muted);
+    }
+
     .status-banner {
       padding: 16px;
       border-radius: 10px;
@@ -185,7 +223,7 @@
 
     svg {
       width: 100%;
-      height: 210px;
+      height: 220px;
       display: block;
     }
 
@@ -216,41 +254,46 @@
 
         <div class="form-group">
           <label><span>Pipe Outer Diameter (D)</span><span class="unit-label">mm</span></label>
-          <input type="number" id="od" value="610" step="any" min="1" oninput="calculate()" />
+          <input type="number" id="od" value="610" step="any" min="1" />
         </div>
 
         <div class="form-group">
           <label><span>Wall Thickness (t)</span><span class="unit-label">mm</span></label>
-          <input type="number" id="wt" value="9.5" step="any" min="0.1" oninput="calculate()" />
+          <input type="number" id="wt" value="9.5" step="any" min="0.1" />
         </div>
 
         <div class="form-group">
           <label><span>Dent Depth (d)</span><span class="unit-label">mm</span></label>
-          <input type="number" id="depth" value="35" step="any" min="0" oninput="calculate()" />
+          <input type="number" id="depth" value="35" step="any" min="0" />
         </div>
 
         <div class="form-group">
           <label><span>Dent Axial Length (L)</span><span class="unit-label">mm</span></label>
-          <input type="number" id="length" value="250" step="any" min="1" oninput="calculate()" />
+          <input type="number" id="length" value="250" step="any" min="1" />
         </div>
 
         <div class="form-group">
           <label><span>Dent Width (W) — Optional (defaults to L)</span><span class="unit-label">mm</span></label>
-          <input type="number" id="width" placeholder="Auto (uses L)" step="any" min="1" oninput="calculate()" />
+          <input type="number" id="width" placeholder="Auto (uses L)" step="any" min="1" />
         </div>
 
         <div class="form-group">
           <label><span>Feature Condition / Strain Limit</span></label>
-          <select id="condition" onchange="calculate()">
+          <select id="condition">
             <option value="6.0">Plain Dent — Ductile Pipe (6.0% Strain Limit)</option>
             <option value="4.0">Dent Interacting with Ductile Weld (4.0% Strain Limit)</option>
             <option value="2.0">Dent on Legacy / Brittle Weld or Seam (2.0% Strain Limit)</option>
           </select>
         </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn-primary" onclick="calculate()">Calculate Strain</button>
+          <button type="button" class="btn-secondary" onclick="resetDefaults()">Reset</button>
+        </div>
       </div>
 
       <!-- Results Panel -->
-      <div class="card">
+      <div class="card" id="resultsCard">
         <h2>Screening Results</h2>
 
         <div id="statusBanner" class="status-banner pass">
@@ -308,30 +351,18 @@
       <div class="viz-grid">
         <div class="viz-box">
           <div class="viz-title">Transverse Cross-Section (End View)</div>
-          <svg id="crossSvg" viewBox="0 0 320 220"></svg>
-        </div>
-        <div class="viz-box">
-          <div class="viz-title">Longitudinal Profile (Side View Along Pipe Axis)</div>
-          <svg id="axialSvg" viewBox="0 0 320 220"></svg>
-        </div>
-      </div>
-      <p class="note">
-        <strong>Visualization Note:</strong> Dashed line represents original nominal pipe OD; solid colored curve shows deformed wall geometry based on entered depth (d), width (W), and axial length (L).
-      </p>
-    </div>
-  </div>
+Longitudinal Profile (Side View Along Pipe Axis)
 
-  <script>
-    let currentUnit = 'metric';
 
-    function setUnits(unit) {
-      if (unit === currentUnit) return;
-      const factor = unit === 'imperial' ? 1 / 25.4 : 25.4;
-      const ids = ['od', 'wt', 'depth', 'length', 'width'];
-
-      ids.forEach(id => {
-        const el = document.getElementById(id);
-        if (el.value !== '') {
+Dashed circle/line represents original nominal pipe OD; solid colored curve shows deformed wall geometry based on entered depth (d), width (W), and axial length (L).
+let currentUnit = 'metric';
+function setUnits(unit) {
+if (unit === currentUnit) return;
+const factor = unit === 'imperial' ? 1 / 25.4 : 25.4;
+const ids = ['od', 'wt', 'depth', 'length', 'width'];
+ids.forEach(id => {
+const el = document.getElementById(id);
+if (el.value !== '') {
 el.value = (parseFloat(el.value) * factor).toFixed(unit === 'imperial' ? 3 : 1);
 }
 });
@@ -343,13 +374,24 @@ document.getElementById('btnImperial').classList.toggle('active', unit === 'impe
 currentUnit = unit;
 calculate();
 }
+function resetDefaults() {
+if (currentUnit === 'imperial') {
+setUnits('metric');
+}
+document.getElementById('od').value = '610';
+document.getElementById('wt').value = '9.5';
+document.getElementById('depth').value = '35';
+document.getElementById('length').value = '250';
+document.getElementById('width').value = '';
+document.getElementById('condition').value = '6.0';
+calculate();
+}
 function drawVisuals(D, t, d, L, W, statusColor) {
 const unitStr = currentUnit === 'metric' ? 'mm' : 'in';
 // 1. Transverse Cross-Section SVG
 const crossSvg = document.getElementById('crossSvg');
 const cx = 160, cy = 112;
 const rOuter = 82;
-const rInner = Math.max(20, rOuter * (1 - (2 * t) / D));
 const scale = (2 * rOuter) / D;
 const dPx = Math.min(rOuter * 1.4, d * scale);
 const halfSpanAngle = Math.min(Math.PI * 0.45, (W / 2) / (D / 2));
@@ -361,7 +403,6 @@ let relAngle = theta + Math.PI / 2;
 if (relAngle > Math.PI) relAngle -= 2 * Math.PI;
 let r = rOuter;
 if (Math.abs(relAngle) < halfSpanAngle && dPx > 0) {
-// Smooth raised-cosine indentation profile
 const profile = 0.5 * (1 + Math.cos((Math.PI * relAngle) / halfSpanAngle));
 r = rOuter - dPx * profile;
 }
@@ -372,8 +413,7 @@ dentedPath += (i === 0 ? 'M ' : 'L ') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
 dentedPath += 'Z';
 const apexY = cy - rOuter + dPx;
 const topY = cy - rOuter;
-crossSvg.innerHTML = `
-${d > 0 ? `
+crossSvg.innerHTML = <circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="none" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" /> <path d="${dentedPath}" fill="rgba(56, 189, 248, 0.08)" stroke="${statusColor}" stroke-width="2.5" /> ${d > 0 ?
 
 ` : ''}
 `;
@@ -383,7 +423,6 @@ const marginX = 28;
 const plotW = 320 - 2 * marginX;
 const topWallY = 58;
 const botWallY = 175;
-// Span scaled to show dent plus surrounding pipe shoulders
 const viewLen = Math.max(L * 1.6, D * 0.8);
 const xScale = plotW / viewLen;
 const yScale = Math.min(1.8, (botWallY - topWallY) / D);
@@ -405,6 +444,11 @@ axialPath += L ${px.toFixed(1)} ${py.toFixed(1)} ;
 const startLx = Math.max(marginX, midX - halfLPx);
 const endLx = Math.min(320 - marginX, midX + halfLPx);
 axialSvg.innerHTML = `
+
+
+
+
+
 ${d > 0 ? `
 
 ` : ''}
@@ -418,7 +462,10 @@ const L = parseFloat(document.getElementById('length').value) || 0;
 const wInput = document.getElementById('width').value;
 const W = wInput !== '' ? parseFloat(wInput) : L;
 const strainLimit = parseFloat(document.getElementById('condition').value);
-if (D <= 0 || t <= 0 || L <= 0 || W <= 0 || d < 0) return;
+if (D <= 0 || t <= 0 || L <= 0 || W <= 0 || d < 0) {
+alert('Please enter valid positive dimensions for Pipe OD, Wall Thickness, Dent Depth, and Length.');
+return;
+}
 const R0 = D / 2;
 const R1 = (Math.pow(W / 2, 2) + Math.pow(d, 2)) / (2 * d || 1e-9);
 const R2 = (Math.pow(L / 2, 2) + Math.pow(d, 2)) / (2 * d || 1e-9);
@@ -464,4 +511,5 @@ desc.textContent = Combined strain (${maxStrainPct.toFixed(2)}%) is within the $
 }
 drawVisuals(D, t, d, L, W, statusColor);
 }
+// Run once on initial page load to populate default values & visuals
 calculate();
