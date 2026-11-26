@@ -128,7 +128,6 @@
       font-size: 0.95rem;
       font-weight: 700;
       cursor: pointer;
-      transition: background 0.15s ease;
     }
 
     .btn-primary:hover { background: var(--accent-hover); }
@@ -144,10 +143,7 @@
       cursor: pointer;
     }
 
-    .btn-secondary:hover {
-      color: var(--text);
-      border-color: var(--muted);
-    }
+    .btn-secondary:hover { color: var(--text); border-color: var(--muted); }
 
     .status-banner {
       padding: 16px;
@@ -201,7 +197,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 16px;
-      margin-top: 20px;
+      margin-top: 12px;
     }
 
     @media (max-width: 700px) { .viz-grid { grid-template-columns: 1fr; } }
@@ -221,10 +217,12 @@
       margin-bottom: 8px;
     }
 
-    svg {
+    canvas {
       width: 100%;
+      max-width: 340px;
       height: 220px;
       display: block;
+      margin: 0 auto;
     }
 
     .note {
@@ -242,13 +240,12 @@
         <p class="subtitle">ASME B31.8 Appendix R &amp; CSA Z662 Geometric / Strain Defect Screening</p>
       </div>
       <div class="unit-toggle">
-        <button id="btnMetric" class="active" onclick="setUnits('metric')">Metric (mm)</button>
-        <button id="btnImperial" onclick="setUnits('imperial')">Imperial (in)</button>
+        <button id="btnMetric" class="active" type="button">Metric (mm)</button>
+        <button id="btnImperial" type="button">Imperial (in)</button>
       </div>
     </header>
 
     <div class="grid">
-      <!-- Input Panel -->
       <div class="card">
         <h2>Pipe &amp; Dent Parameters</h2>
 
@@ -287,13 +284,12 @@
         </div>
 
         <div class="btn-row">
-          <button type="button" class="btn-primary" onclick="calculate()">Calculate Strain</button>
-          <button type="button" class="btn-secondary" onclick="resetDefaults()">Reset</button>
+          <button type="button" class="btn-primary" id="btnCalc">Calculate Strain</button>
+          <button type="button" class="btn-secondary" id="btnReset">Reset</button>
         </div>
       </div>
 
-      <!-- Results Panel -->
-      <div class="card" id="resultsCard">
+      <div class="card">
         <h2>Screening Results</h2>
 
         <div id="statusBanner" class="status-banner pass">
@@ -303,7 +299,7 @@
 
         <div class="metrics">
           <div class="metric-box">
-            <div class="metric-label">Max Combined Strain (ε_max)</div>
+            <div class="metric-label">Max Combined Strain (&epsilon;_max)</div>
             <div id="maxStrain" class="metric-val">0.00%</div>
           </div>
           <div class="metric-box">
@@ -321,23 +317,23 @@
           </thead>
           <tbody>
             <tr>
-              <td>Circumferential Bending (ε₁)</td>
+              <td>Circumferential Bending (&epsilon;&#8321;)</td>
               <td id="e1" class="num">0.00%</td>
             </tr>
             <tr>
-              <td>Longitudinal Bending (ε₂)</td>
+              <td>Longitudinal Bending (&epsilon;&#8322;)</td>
               <td id="e2" class="num">0.00%</td>
             </tr>
             <tr>
-              <td>Longitudinal Extensional (ε₃)</td>
+              <td>Longitudinal Extensional (&epsilon;&#8323;)</td>
               <td id="e3" class="num">0.00%</td>
             </tr>
             <tr>
-              <td>Inside Surface Combined (ε_i)</td>
+              <td>Inside Surface Combined (&epsilon;_i)</td>
               <td id="ei" class="num">0.00%</td>
             </tr>
             <tr>
-              <td>Outside Surface Combined (ε_o)</td>
+              <td>Outside Surface Combined (&epsilon;_o)</td>
               <td id="eo" class="num">0.00%</td>
             </tr>
           </tbody>
@@ -345,12 +341,14 @@
       </div>
     </div>
 
-    <!-- Feature Geometry Visualization Card -->
     <div class="card" style="margin-top: 20px;">
       <h2>Feature Geometry Visualization (True Scale)</h2>
       <div class="viz-grid">
         <div class="viz-box">
           <div class="viz-title">Transverse Cross-Section (End View)</div>
+          <canvas id="crossCanvas" width="340" height="220"></canvas>
+        </div>
+        <div class="viz-box">
 Longitudinal Profile (Side View Along Pipe Axis)
 
 
@@ -360,13 +358,13 @@ function setUnits(unit) {
 if (unit === currentUnit) return;
 const factor = unit === 'imperial' ? 1 / 25.4 : 25.4;
 const ids = ['od', 'wt', 'depth', 'length', 'width'];
-ids.forEach(id => {
+ids.forEach(function(id) {
 const el = document.getElementById(id);
 if (el.value !== '') {
 el.value = (parseFloat(el.value) * factor).toFixed(unit === 'imperial' ? 3 : 1);
 }
 });
-document.querySelectorAll('.unit-label').forEach(lbl => {
+document.querySelectorAll('.unit-label').forEach(function(lbl) {
 lbl.textContent = unit === 'imperial' ? 'in' : 'mm';
 });
 document.getElementById('btnMetric').classList.toggle('active', unit === 'metric');
@@ -388,14 +386,28 @@ calculate();
 }
 function drawVisuals(D, t, d, L, W, statusColor) {
 const unitStr = currentUnit === 'metric' ? 'mm' : 'in';
-// 1. Transverse Cross-Section SVG
-const crossSvg = document.getElementById('crossSvg');
-const cx = 160, cy = 112;
-const rOuter = 82;
+// 1. Transverse Cross-Section Canvas
+const c1 = document.getElementById('crossCanvas');
+const ctx1 = c1.getContext('2d');
+ctx1.clearRect(0, 0, c1.width, c1.height);
+const cx = 170, cy = 108, rOuter = 78;
 const scale = (2 * rOuter) / D;
 const dPx = Math.min(rOuter * 1.4, d * scale);
 const halfSpanAngle = Math.min(Math.PI * 0.45, (W / 2) / (D / 2));
-let dentedPath = '';
+// Dashed nominal OD circle
+ctx1.save();
+ctx1.setLineDash([5, 4]);
+ctx1.strokeStyle = '#64748b';
+ctx1.lineWidth = 1.5;
+ctx1.beginPath();
+ctx1.arc(cx, cy, rOuter, 0, 2 * Math.PI);
+ctx1.stroke();
+ctx1.restore();
+// Dented profile
+ctx1.strokeStyle = statusColor;
+ctx1.fillStyle = 'rgba(56, 189, 248, 0.08)';
+ctx1.lineWidth = 2.5;
+ctx1.beginPath();
 const steps = 180;
 for (let i = 0; i <= steps; i++) {
 const theta = -Math.PI / 2 + (i / steps) * 2 * Math.PI;
@@ -408,28 +420,70 @@ r = rOuter - dPx * profile;
 }
 const x = cx + r * Math.cos(theta);
 const y = cy + r * Math.sin(theta);
-dentedPath += (i === 0 ? 'M ' : 'L ') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+if (i === 0) ctx1.moveTo(x, y);
+else ctx1.lineTo(x, y);
 }
-dentedPath += 'Z';
-const apexY = cy - rOuter + dPx;
+ctx1.closePath();
+ctx1.fill();
+ctx1.stroke();
+// Depth dimension callout
+if (d > 0) {
 const topY = cy - rOuter;
-crossSvg.innerHTML = <circle cx="${cx}" cy="${cy}" r="${rOuter}" fill="none" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" /> <path d="${dentedPath}" fill="rgba(56, 189, 248, 0.08)" stroke="${statusColor}" stroke-width="2.5" /> ${d > 0 ?
-
-` : ''}
-`;
-// 2. Longitudinal (Axial) Profile SVG
-const axialSvg = document.getElementById('axialSvg');
+const apexY = topY + dPx;
+ctx1.strokeStyle = '#f8fafc';
+ctx1.lineWidth = 1.5;
+ctx1.beginPath();
+ctx1.moveTo(cx, topY);
+ctx1.lineTo(cx, apexY);
+ctx1.stroke();
+ctx1.fillStyle = statusColor;
+ctx1.beginPath();
+ctx1.arc(cx, apexY, 3.5, 0, 2 * Math.PI);
+ctx1.fill();
+ctx1.fillStyle = '#f8fafc';
+ctx1.font = '600 11px sans-serif';
+ctx1.textAlign = 'left';
+ctx1.fillText('d = ' + d + ' ' + unitStr, cx + 8, (topY + apexY) / 2 + 4);
+}
+ctx1.fillStyle = '#94a3b8';
+ctx1.font = '11px sans-serif';
+ctx1.textAlign = 'center';
+ctx1.fillText('OD = ' + D + ' ' + unitStr + ' | W = ' + W + ' ' + unitStr, cx, 208);
+// 2. Longitudinal Profile Canvas
+const c2 = document.getElementById('axialCanvas');
+const ctx2 = c2.getContext('2d');
+ctx2.clearRect(0, 0, c2.width, c2.height);
 const marginX = 28;
-const plotW = 320 - 2 * marginX;
+const plotW = c2.width - 2 * marginX;
 const topWallY = 58;
 const botWallY = 175;
+const midX = c2.width / 2;
 const viewLen = Math.max(L * 1.6, D * 0.8);
 const xScale = plotW / viewLen;
 const yScale = Math.min(1.8, (botWallY - topWallY) / D);
 const dAxialPx = Math.min(botWallY - topWallY - 12, d * yScale);
 const halfLPx = (L * xScale) / 2;
-const midX = 160;
-let axialPath = M ${marginX} ${topWallY} ;
+// Dashed original crown
+ctx2.save();
+ctx2.setLineDash([5, 4]);
+ctx2.strokeStyle = '#64748b';
+ctx2.lineWidth = 1.5;
+ctx2.beginPath();
+ctx2.moveTo(marginX, topWallY);
+ctx2.lineTo(c2.width - marginX, topWallY);
+ctx2.stroke();
+ctx2.restore();
+// Bottom pipe wall
+ctx2.strokeStyle = '#64748b';
+ctx2.lineWidth = 2;
+ctx2.beginPath();
+ctx2.moveTo(marginX, botWallY);
+ctx2.lineTo(c2.width - marginX, botWallY);
+ctx2.stroke();
+// Dented top profile
+ctx2.strokeStyle = statusColor;
+ctx2.lineWidth = 2.5;
+ctx2.beginPath();
 const aSteps = 120;
 for (let i = 0; i <= aSteps; i++) {
 const px = marginX + (i / aSteps) * plotW;
@@ -439,20 +493,48 @@ if (Math.abs(dx) < halfLPx && dAxialPx > 0) {
 const profile = 0.5 * (1 + Math.cos((Math.PI * dx) / halfLPx));
 py = topWallY + dAxialPx * profile;
 }
-axialPath += L ${px.toFixed(1)} ${py.toFixed(1)} ;
+if (i === 0) ctx2.moveTo(px, py);
+else ctx2.lineTo(px, py);
 }
+ctx2.stroke();
+// Length dimension line
 const startLx = Math.max(marginX, midX - halfLPx);
-const endLx = Math.min(320 - marginX, midX + halfLPx);
-axialSvg.innerHTML = `
-
-
-
-
-
-${d > 0 ? `
-
-` : ''}
-`;
+const endLx = Math.min(c2.width - marginX, midX + halfLPx);
+ctx2.strokeStyle = '#38bdf8';
+ctx2.lineWidth = 1.5;
+ctx2.beginPath();
+ctx2.moveTo(startLx, 36);
+ctx2.lineTo(endLx, 36);
+ctx2.moveTo(startLx, 31);
+ctx2.lineTo(startLx, 41);
+ctx2.moveTo(endLx, 31);
+ctx2.lineTo(endLx, 41);
+ctx2.stroke();
+ctx2.fillStyle = '#38bdf8';
+ctx2.font = '600 11px sans-serif';
+ctx2.textAlign = 'center';
+ctx2.fillText('L = ' + L + ' ' + unitStr, midX, 26);
+// Depth dimension callout
+if (d > 0) {
+ctx2.strokeStyle = '#f8fafc';
+ctx2.lineWidth = 1.5;
+ctx2.beginPath();
+ctx2.moveTo(midX, topWallY);
+ctx2.lineTo(midX, topWallY + dAxialPx);
+ctx2.stroke();
+ctx2.fillStyle = statusColor;
+ctx2.beginPath();
+ctx2.arc(midX, topWallY + dAxialPx, 3.5, 0, 2 * Math.PI);
+ctx2.fill();
+ctx2.fillStyle = '#f8fafc';
+ctx2.font = '600 11px sans-serif';
+ctx2.textAlign = 'left';
+ctx2.fillText('d = ' + d + ' ' + unitStr, midX + 8, topWallY + dAxialPx / 2 + 4);
+}
+ctx2.fillStyle = '#94a3b8';
+ctx2.font = '11px sans-serif';
+ctx2.textAlign = 'center';
+ctx2.fillText('L / D Ratio = ' + (L / D).toFixed(2), midX, 208);
 }
 function calculate() {
 const D = parseFloat(document.getElementById('od').value) || 0;
@@ -492,7 +574,7 @@ if (maxStrainPct > strainLimit || depthRatioPct > 6.0) {
 banner.classList.add('fail');
 statusColor = '#ef4444';
 title.textContent = 'DEFECT — Exceeds Screening Criteria';
-desc.textContent = Exceeds ${strainLimit.toFixed(1)}% strain threshold or 6.0% OD depth limit. Requires engineering assessment or mitigation.;
+desc.textContent = 'Exceeds ' + strainLimit.toFixed(1) + '% strain threshold or 6.0% OD depth limit. Requires engineering assessment or mitigation.';
 } else if (depthRatioPct > 2.0 && strainLimit < 6.0) {
 banner.classList.add('fail');
 statusColor = '#ef4444';
@@ -507,9 +589,12 @@ desc.textContent = 'Strain is within limit, but check for weld proximity (>2% OD
 banner.classList.add('pass');
 statusColor = '#22c55e';
 title.textContent = 'ACCEPTABLE — Below Screening Thresholds';
-desc.textContent = Combined strain (${maxStrainPct.toFixed(2)}%) is within the ${strainLimit.toFixed(1)}% limit.;
+desc.textContent = 'Combined strain (' + maxStrainPct.toFixed(2) + '%) is within the ' + strainLimit.toFixed(1) + '% limit.';
 }
 drawVisuals(D, t, d, L, W, statusColor);
 }
-// Run once on initial page load to populate default values & visuals
+document.getElementById('btnMetric').addEventListener('click', function() { setUnits('metric'); });
+document.getElementById('btnImperial').addEventListener('click', function() { setUnits('imperial'); });
+document.getElementById('btnCalc').addEventListener('click', calculate);
+document.getElementById('btnReset').addEventListener('click', resetDefaults);
 calculate();
