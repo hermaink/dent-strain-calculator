@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pipeline Dent Strain Screening Calculator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --pass: #22c55e;
+      --pass-bg: rgba(34, 197, 94, 0.12);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.12);
+      --fail: #ef4444;
+      --fail-bg: rgba(239, 68, 68, 0.12);
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container { max-width: 980px; margin: 0 auto; }
+
+    header {
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    h1 { margin: 0; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin: 4px 0 0; }
+
+    .unit-toggle {
+      display: flex;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .unit-toggle button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 8px 14px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+
+    .unit-toggle button.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .card h2 {
+      margin: 0 0 16px;
+      font-size: 1.1rem;
+      color: var(--accent);
+    }
+
+    .form-group { margin-bottom: 14px; }
+
+    label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+
+    .status-banner {
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .status-banner.pass { background: var(--pass-bg); border-color: var(--pass); }
+    .status-banner.warn { background: var(--warn-bg); border-color: var(--warn); }
+    .status-banner.fail { background: var(--fail-bg); border-color: var(--fail); }
+
+    .status-title { font-weight: 700; font-size: 1.05rem; margin-bottom: 4px; }
+    .pass .status-title { color: var(--pass); }
+    .warn .status-title { color: var(--warn); }
+    .fail .status-title { color: var(--fail); }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .metric-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .metric-label { font-size: 0.78rem; color: var(--muted); }
+    .metric-val { font-size: 1.3rem; font-weight: 700; margin-top: 2px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    td, th {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th { color: var(--muted); font-weight: 600; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .viz-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 700px) { .viz-grid { grid-template-columns: 1fr; } }
+
+    .viz-box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .viz-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    svg {
+      width: 100%;
+      height: 210px;
+      display: block;
+    }
+
+    .note {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Pipeline Dent Strain Screening Calculator</h1>
+        <p class="subtitle">ASME B31.8 Appendix R &amp; CSA Z662 Geometric / Strain Defect Screening</p>
+      </div>
+      <div class="unit-toggle">
+        <button id="btnMetric" class="active" onclick="setUnits('metric')">Metric (mm)</button>
+        <button id="btnImperial" onclick="setUnits('imperial')">Imperial (in)</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Input Panel -->
+      <div class="card">
+        <h2>Pipe &amp; Dent Parameters</h2>
+
+        <div class="form-group">
+          <label><span>Pipe Outer Diameter (D)</span><span class="unit-label">mm</span></label>
+          <input type="number" id="od" value="610" step="any" min="1" oninput="calculate()" />
+        </div>
+
+        <div class="form-group">
+          <label><span>Wall Thickness (t)</span><span class="unit-label">mm</span></label>
+          <input type="number" id="wt" value="9.5" step="any" min="0.1" oninput="calculate()" />
+        </div>
+
+        <div class="form-group">
+          <label><span>Dent Depth (d)</span><span class="unit-label">mm</span></label>
+          <input type="number" id="depth" value="35" step="any" min="0" oninput="calculate()" />
+        </div>
+
+        <div class="form-group">
+          <label><span>Dent Axial Length (L)</span><span class="unit-label">mm</span></label>
+          <input type="number" id="length" value="250" step="any" min="1" oninput="calculate()" />
+        </div>
+
+        <div class="form-group">
+          <label><span>Dent Width (W) — Optional (defaults to L)</span><span class="unit-label">mm</span></label>
+          <input type="number" id="width" placeholder="Auto (uses L)" step="any" min="1" oninput="calculate()" />
+        </div>
+
+        <div class="form-group">
+          <label><span>Feature Condition / Strain Limit</span></label>
+          <select id="condition" onchange="calculate()">
+            <option value="6.0">Plain Dent — Ductile Pipe (6.0% Strain Limit)</option>
+            <option value="4.0">Dent Interacting with Ductile Weld (4.0% Strain Limit)</option>
+            <option value="2.0">Dent on Legacy / Brittle Weld or Seam (2.0% Strain Limit)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Results Panel -->
+      <div class="card">
+        <h2>Screening Results</h2>
+
+        <div id="statusBanner" class="status-banner pass">
+          <div id="statusTitle" class="status-title">ACCEPTABLE — Below Screening Thresholds</div>
+          <div id="statusDesc" style="font-size: 0.88rem;">Combined dent strain and depth/OD ratio are within allowable limits.</div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric-box">
+            <div class="metric-label">Max Combined Strain (ε_max)</div>
+            <div id="maxStrain" class="metric-val">0.00%</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-label">Depth / OD Ratio (d/D)</div>
+            <div id="depthRatio" class="metric-val">0.00%</div>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Strain Component (ASME B31.8 App. R)</th>
+              <th style="text-align:right;">Value (%)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Circumferential Bending (ε₁)</td>
+              <td id="e1" class="num">0.00%</td>
+            </tr>
+            <tr>
+              <td>Longitudinal Bending (ε₂)</td>
+              <td id="e2" class="num">0.00%</td>
+            </tr>
+            <tr>
+              <td>Longitudinal Extensional (ε₃)</td>
+              <td id="e3" class="num">0.00%</td>
+            </tr>
+            <tr>
+              <td>Inside Surface Combined (ε_i)</td>
+              <td id="ei" class="num">0.00%</td>
+            </tr>
+            <tr>
+              <td>Outside Surface Combined (ε_o)</td>
+              <td id="eo" class="num">0.00%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Feature Geometry Visualization Card -->
+    <div class="card" style="margin-top: 20px;">
+      <h2>Feature Geometry Visualization (True Scale)</h2>
+      <div class="viz-grid">
+        <div class="viz-box">
+          <div class="viz-title">Transverse Cross-Section (End View)</div>
+          <svg id="crossSvg" viewBox="0 0 320 220"></svg>
+        </div>
+        <div class="viz-box">
+          <div class="viz-title">Longitudinal Profile (Side View Along Pipe Axis)</div>
+          <svg id="axialSvg" viewBox="0 0 320 220"></svg>
+        </div>
+      </div>
+      <p class="note">
+        <strong>Visualization Note:</strong> Dashed line represents original nominal pipe OD; solid colored curve shows deformed wall geometry based on entered depth (d), width (W), and axial length (L).
+      </p>
+    </div>
+  </div>
+
+  <script>
+    let currentUnit = 'metric';
+
+    function setUnits(unit) {
+      if (unit === currentUnit) return;
+      const factor = unit === 'imperial' ? 1 / 25.4 : 25.4;
+      const ids = ['od', 'wt', 'depth', 'length', 'width'];
+
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el.value !== '') {
+el.value = (parseFloat(el.value) * factor).toFixed(unit === 'imperial' ? 3 : 1);
+}
+});
+document.querySelectorAll('.unit-label').forEach(lbl => {
+lbl.textContent = unit === 'imperial' ? 'in' : 'mm';
+});
+document.getElementById('btnMetric').classList.toggle('active', unit === 'metric');
+document.getElementById('btnImperial').classList.toggle('active', unit === 'imperial');
+currentUnit = unit;
+calculate();
+}
+function drawVisuals(D, t, d, L, W, statusColor) {
+const unitStr = currentUnit === 'metric' ? 'mm' : 'in';
+// 1. Transverse Cross-Section SVG
+const crossSvg = document.getElementById('crossSvg');
+const cx = 160, cy = 112;
+const rOuter = 82;
+const rInner = Math.max(20, rOuter * (1 - (2 * t) / D));
+const scale = (2 * rOuter) / D;
+const dPx = Math.min(rOuter * 1.4, d * scale);
+const halfSpanAngle = Math.min(Math.PI * 0.45, (W / 2) / (D / 2));
+let dentedPath = '';
+const steps = 180;
+for (let i = 0; i <= steps; i++) {
+const theta = -Math.PI / 2 + (i / steps) * 2 * Math.PI;
+let relAngle = theta + Math.PI / 2;
+if (relAngle > Math.PI) relAngle -= 2 * Math.PI;
+let r = rOuter;
+if (Math.abs(relAngle) < halfSpanAngle && dPx > 0) {
+// Smooth raised-cosine indentation profile
+const profile = 0.5 * (1 + Math.cos((Math.PI * relAngle) / halfSpanAngle));
+r = rOuter - dPx * profile;
+}
+const x = cx + r * Math.cos(theta);
+const y = cy + r * Math.sin(theta);
+dentedPath += (i === 0 ? 'M ' : 'L ') + x.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+}
+dentedPath += 'Z';
+const apexY = cy - rOuter + dPx;
+const topY = cy - rOuter;
+crossSvg.innerHTML = `
+${d > 0 ? `
+
+` : ''}
+`;
+// 2. Longitudinal (Axial) Profile SVG
+const axialSvg = document.getElementById('axialSvg');
+const marginX = 28;
+const plotW = 320 - 2 * marginX;
+const topWallY = 58;
+const botWallY = 175;
+// Span scaled to show dent plus surrounding pipe shoulders
+const viewLen = Math.max(L * 1.6, D * 0.8);
+const xScale = plotW / viewLen;
+const yScale = Math.min(1.8, (botWallY - topWallY) / D);
+const dAxialPx = Math.min(botWallY - topWallY - 12, d * yScale);
+const halfLPx = (L * xScale) / 2;
+const midX = 160;
+let axialPath = M ${marginX} ${topWallY} ;
+const aSteps = 120;
+for (let i = 0; i <= aSteps; i++) {
+const px = marginX + (i / aSteps) * plotW;
+const dx = px - midX;
+let py = topWallY;
+if (Math.abs(dx) < halfLPx && dAxialPx > 0) {
+const profile = 0.5 * (1 + Math.cos((Math.PI * dx) / halfLPx));
+py = topWallY + dAxialPx * profile;
+}
+axialPath += L ${px.toFixed(1)} ${py.toFixed(1)} ;
+}
+const startLx = Math.max(marginX, midX - halfLPx);
+const endLx = Math.min(320 - marginX, midX + halfLPx);
+axialSvg.innerHTML = `
+${d > 0 ? `
+
+` : ''}
+`;
+}
+function calculate() {
+const D = parseFloat(document.getElementById('od').value) || 0;
+const t = parseFloat(document.getElementById('wt').value) || 0;
+const d = parseFloat(document.getElementById('depth').value) || 0;
+const L = parseFloat(document.getElementById('length').value) || 0;
+const wInput = document.getElementById('width').value;
+const W = wInput !== '' ? parseFloat(wInput) : L;
+const strainLimit = parseFloat(document.getElementById('condition').value);
+if (D <= 0 || t <= 0 || L <= 0 || W <= 0 || d < 0) return;
+const R0 = D / 2;
+const R1 = (Math.pow(W / 2, 2) + Math.pow(d, 2)) / (2 * d || 1e-9);
+const R2 = (Math.pow(L / 2, 2) + Math.pow(d, 2)) / (2 * d || 1e-9);
+const e1 = d === 0 ? 0 : (t / 2) * ((1 / R0) - (1 / R1));
+const e2 = d === 0 ? 0 : (t / 2) * (1 / R2);
+const e3 = d === 0 ? 0 : 0.5 * Math.pow(d / L, 2);
+const ei = (2 / Math.sqrt(3)) * Math.sqrt(Math.pow(e1, 2) + e1 * (e2 + e3) + Math.pow(e2 + e3, 2));
+const eo = (2 / Math.sqrt(3)) * Math.sqrt(Math.pow(e1, 2) - e1 * (-e2 + e3) + Math.pow(-e2 + e3, 2));
+const maxStrainPct = Math.max(ei, eo) * 100;
+const depthRatioPct = (d / D) * 100;
+document.getElementById('e1').textContent = (Math.abs(e1) * 100).toFixed(2) + '%';
+document.getElementById('e2').textContent = (e2 * 100).toFixed(2) + '%';
+document.getElementById('e3').textContent = (e3 * 100).toFixed(2) + '%';
+document.getElementById('ei').textContent = (ei * 100).toFixed(2) + '%';
+document.getElementById('eo').textContent = (eo * 100).toFixed(2) + '%';
+document.getElementById('maxStrain').textContent = maxStrainPct.toFixed(2) + '%';
+document.getElementById('depthRatio').textContent = depthRatioPct.toFixed(2) + '%';
+const banner = document.getElementById('statusBanner');
+const title = document.getElementById('statusTitle');
+const desc = document.getElementById('statusDesc');
+banner.classList.remove('pass', 'warn', 'fail');
+let statusColor = '#22c55e';
+if (maxStrainPct > strainLimit || depthRatioPct > 6.0) {
+banner.classList.add('fail');
+statusColor = '#ef4444';
+title.textContent = 'DEFECT — Exceeds Screening Criteria';
+desc.textContent = Exceeds ${strainLimit.toFixed(1)}% strain threshold or 6.0% OD depth limit. Requires engineering assessment or mitigation.;
+} else if (depthRatioPct > 2.0 && strainLimit < 6.0) {
+banner.classList.add('fail');
+statusColor = '#ef4444';
+title.textContent = 'DEFECT — Weld Interaction Depth Exceeded';
+desc.textContent = 'Dents interacting with welds exceeding 2.0% OD depth generally require repair/assessment under CSA Z662 / ASME B31.8.';
+} else if (maxStrainPct > strainLimit * 0.85 || depthRatioPct > 2.0) {
+banner.classList.add('warn');
+statusColor = '#f59e0b';
+title.textContent = 'REVIEW — Approaching Limit / >2% OD';
+desc.textContent = 'Strain is within limit, but check for weld proximity (>2% OD) or sharper local curvature using full ILI caliper profile.';
+} else {
+banner.classList.add('pass');
+statusColor = '#22c55e';
+title.textContent = 'ACCEPTABLE — Below Screening Thresholds';
+desc.textContent = Combined strain (${maxStrainPct.toFixed(2)}%) is within the ${strainLimit.toFixed(1)}% limit.;
+}
+drawVisuals(D, t, d, L, W, statusColor);
+}
+calculate();
